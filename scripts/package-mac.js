@@ -24,6 +24,8 @@ const run = (command, args) => execFileSync(command, args, { stdio: 'inherit' })
 try {
   const runtime = path.resolve(require('electron'), '../../..');
   run('cp', ['-cR', runtime, bundle]);
+  const executables = path.join(bundle, 'Contents', 'MacOS');
+  fs.renameSync(path.join(executables, 'Electron'), path.join(executables, 'Blur Studio'));
   for (const name of ['LICENSE', 'LICENSES.chromium.html']) {
     fs.copyFileSync(path.join(path.dirname(runtime), name), path.join(resources, name));
   }
@@ -41,6 +43,7 @@ try {
   for (const [key, value] of Object.entries({
     CFBundleName: 'Blur Studio',
     CFBundleDisplayName: 'Blur Studio',
+    CFBundleExecutable: 'Blur Studio',
     CFBundleIdentifier: 'com.local.blur-studio',
     CFBundleShortVersionString: version,
     CFBundleVersion: version,

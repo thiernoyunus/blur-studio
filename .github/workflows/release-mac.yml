@@ -47,7 +47,7 @@ jobs:
           codesign --verify --deep --strict "$bundle"
           export FFMPEG_BIN="$bundle/Contents/Resources/media/ffmpeg"
           export FFPROBE_BIN="$bundle/Contents/Resources/media/ffprobe"
-          export BLUR_STUDIO_EXECUTABLE="$bundle/Contents/MacOS/Electron"
+          export BLUR_STUDIO_EXECUTABLE="$bundle/Contents/MacOS/Blur Studio"
           node --test tests/export.test.js tests/projects.test.js tests/movement.test.js
           node --test --test-timeout=120000 tests/timeline.test.js
           node --test --test-timeout=120000 tests/app.test.js
