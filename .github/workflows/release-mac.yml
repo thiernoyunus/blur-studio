@@ -36,6 +36,9 @@ jobs:
           }
           tar -czf ../Blur-Studio-video-tools-source.tar.gz ffmpeg-9.1.tar.xz x264-b35605a.tar.gz build-media-mac.sh
       - name: Package and test the download
+        timeout-minutes: 5
+        env:
+          DEBUG: pw:browser
         run: |
           npm run package -- dist/media
           version="$(node -p "require('./package.json').version")"
@@ -45,7 +48,9 @@ jobs:
           export FFMPEG_BIN="$bundle/Contents/Resources/media/ffmpeg"
           export FFPROBE_BIN="$bundle/Contents/Resources/media/ffprobe"
           export BLUR_STUDIO_EXECUTABLE="$bundle/Contents/MacOS/Electron"
-          npm test
+          node --test tests/export.test.js tests/projects.test.js tests/movement.test.js
+          node --test --test-timeout=120000 tests/timeline.test.js
+          node --test --test-timeout=120000 tests/app.test.js
       - name: Prepare GitHub prerelease
         env:
           GH_TOKEN: ${{ github.token }}

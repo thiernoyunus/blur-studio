@@ -8,7 +8,7 @@ const ffmpeg = require('ffmpeg-static');
 const project = path.resolve(__dirname, '..');
 const work = path.join(project, '.test-output');
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'blur-studio-ui-'));
-const launchOptions = { args: [...(process.env.BLUR_STUDIO_EXECUTABLE ? [] : [project]), `--user-data-dir=${profile}`], executablePath: process.env.BLUR_STUDIO_EXECUTABLE || undefined, cwd: project };
+const launchOptions = { args: [...(process.env.BLUR_STUDIO_EXECUTABLE ? [] : [project]), `--user-data-dir=${profile}`], executablePath: process.env.BLUR_STUDIO_EXECUTABLE || undefined, cwd: project, timeout: 30000 };
 fs.mkdirSync(work, { recursive: true });
 const fixture = path.join(work, 'test-video.mp4'), exported = path.join(work, 'ui-export.mp4');
 function ff(args) { execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', ...args]); }
@@ -16,7 +16,13 @@ ff(['-f', 'lavfi', '-i', 'testsrc2=size=960x540:duration=6:rate=24', '-f', 'lavf
 (async () => {
   let app = await electron.launch(launchOptions), page;
   const errors = [];
-  async function getPage() { const page = await app.firstWindow(); page.on('pageerror', e => errors.push(e.message)); page.on('dialog', dialog => dialog.accept()); return page; }
+  async function getPage() {
+    const page = await app.firstWindow({ timeout: 30000 });
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setBackgroundThrottling(false));
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('dialog', dialog => dialog.accept());
+    return page;
+  }
   async function chooseFile(file) { await app.evaluate(({ dialog }, value) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [value] }); }, file); }
   async function draw(rect) {
     const stage = await page.locator('#stage').boundingBox();
@@ -88,6 +94,10 @@ ff(['-f', 'lavfi', '-i', 'testsrc2=size=960x540:duration=6:rate=24', '-f', 'lavf
     await chooseFile(portrait); await page.locator('#openButton').click(); await page.waitForFunction(() => document.getElementById('video').src.includes('preview-') && document.getElementById('video').readyState >= 2);
     const portraitStage = await page.locator('#stage').boundingBox(); assert.ok(portraitStage.height > portraitStage.width); assert.deepEqual(errors, []);
     console.log('Verified drawing, timing, Command-scroll zoom, frame stepping, saved projects across restart, deletion safety, readable contrast, 200% text zoom, automatic tracking, export, and portrait playback.');
-  } catch (error) { if (page && !page.isClosed()) await page.screenshot({ path: path.join(work, 'test-failure.png') }); throw error; }
-  finally { await app.close(); fs.rmSync(profile, { recursive: true, force: true }); }
+  } catch (error) { console.error(error); if (page && !page.isClosed()) await page.screenshot({ path: path.join(work, 'test-failure.png') }); throw error; }
+  finally {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach(window => window.destroy()));
+    await app.close();
+    fs.rmSync(profile, { recursive: true, force: true });
+  }
 })().catch(error => { console.error(error); process.exitCode = 1; });

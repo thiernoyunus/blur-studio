@@ -17,7 +17,8 @@ const saved = store.create({ path: fixture, name: path.basename(fixture), durati
 store.save(saved.id, { areas: Array.from({ length: 6 }, (_, i) => ({ id: i + 1, name: `Blur ${String(i + 1).padStart(2, '0')}`, x: .5, y: .5, w: .2, h: .2, start: .25, end: 1, strength: 24 })), position: 2, zoom: 1 });
 
 (async () => {
-  const app = await electron.launch({ args: [...(process.env.BLUR_STUDIO_EXECUTABLE ? [] : [project]), `--user-data-dir=${profile}`], executablePath: process.env.BLUR_STUDIO_EXECUTABLE || undefined, cwd: project });
+  console.log('Launching the timeline test app.');
+  const app = await electron.launch({ args: [...(process.env.BLUR_STUDIO_EXECUTABLE ? [] : [project]), `--user-data-dir=${profile}`], executablePath: process.env.BLUR_STUDIO_EXECUTABLE || undefined, cwd: project, timeout: 30000 });
   let page;
   async function packedRows(count) {
     assert.equal(await page.locator('.blur-row').count(), count);
@@ -36,12 +37,14 @@ store.save(saved.id, { areas: Array.from({ length: 6 }, (_, i) => ({ id: i + 1, 
     }, id);
   }
   try {
-    page = await app.firstWindow();
+    page = await app.firstWindow({ timeout: 30000 });
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setBackgroundThrottling(false));
     page.on('pageerror', error => console.error('Page error:', error.message));
     assert.equal(fs.realpathSync(await app.evaluate(({ app }) => app.getPath('userData'))), fs.realpathSync(profile));
     assert.deepEqual((await page.pageErrors()).map(error => error.message), []);
     await page.locator('.project-open').click();
     await page.waitForFunction(() => ready && !busy);
+    console.log('Opened the timeline test project.');
     await packedRows(6);
     assert.equal(await page.locator('.timeline-labels .track-label').count(), 1);
     assert.ok(await visibleBar(6), 'the last stacked bar is visible instead of clipped');
