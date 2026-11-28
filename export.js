@@ -78,13 +78,15 @@ function validateRegions(regions, duration) {
   });
 }
 
-function filterGraph(regions, info) {
+function filterGraph(regions, info, legacyCommandNames = false) {
   validateRegions(regions, info.duration);
   const filters = ['[0:v:0]setpts=PTS-STARTPTS,setsar=1[base0]'];
   const commands = [];
   const fps = info.fps || 30;
   regions.forEach((r, index) => {
     if (!r.keyframes?.length || r.keyframes.length === 1) return;
+    const crop = legacyCommandNames ? `crop${index}` : `crop@crop${index}`;
+    const overlay = legacyCommandNames ? `overlay${index}` : `overlay@overlay${index}`;
     let previous = '';
     const start = Math.max(r.start, r.keyframes[0].time), end = Math.min(r.end, r.keyframes.at(-1).time);
     for (let frame = Math.floor(start * fps); frame <= Math.ceil(end * fps); frame++) {
@@ -92,7 +94,7 @@ function filterGraph(regions, info) {
       const x = Math.min(info.width - 2, Math.floor(point.x * info.width)), y = Math.min(info.height - 2, Math.floor(point.y * info.height));
       const next = `${x},${y}`;
       if (next === previous) continue;
-      commands.push({ time, value: `crop${index} x ${x},crop${index} y ${y},overlay${index} x ${x},overlay${index} y ${y}` });
+      commands.push({ time, value: `${crop} x ${x},${crop} y ${y},${overlay} x ${x},${overlay} y ${y}` });
       previous = next;
     }
   });
@@ -134,10 +136,11 @@ function encode(binary, input, output, regions, info, onProgress = () => {}, enc
   }
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'blur-filter-'));
   const graphFile = path.join(directory, 'filters.txt');
-  try { fs.writeFileSync(graphFile, filterGraph(regions, info)); }
+  const graphFileOption = graphFileOptions.get(binary);
+  try { fs.writeFileSync(graphFile, filterGraph(regions, info, graphFileOption === '-filter_complex_script')); }
   catch (error) { fs.rmSync(directory, { recursive: true, force: true }); throw error; }
   const audioOptions = info.audioCodec === 'aac' ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '192k'];
-  const process = spawn(binary, ['-hide_banner', '-nostdin', '-y', ...(encoder === 'h264_videotoolbox_decode' ? ['-hwaccel', 'videotoolbox'] : []), '-i', input, '-filter_complex_threads', '2', graphFileOptions.get(binary), graphFile, '-map', '[out]', '-map', '0:a:0?', ...encoderOptions(encoder, info), ...audioOptions, '-movflags', '+faststart', '-progress', 'pipe:1', output]);
+  const process = spawn(binary, ['-hide_banner', '-nostdin', '-y', ...(encoder === 'h264_videotoolbox_decode' ? ['-hwaccel', 'videotoolbox'] : []), '-i', input, '-filter_complex_threads', '2', graphFileOption, graphFile, '-map', '[out]', '-map', '0:a:0?', ...encoderOptions(encoder, info), ...audioOptions, '-movflags', '+faststart', '-progress', 'pipe:1', output]);
   let errors = '', progressBuffer = '';
   process.stderr.on('data', data => { errors = (errors + data).slice(-6000); });
   process.stdout.on('data', data => {
