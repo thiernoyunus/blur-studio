@@ -25,6 +25,6 @@ cd "$stage/ffmpeg"
 PKG_CONFIG_PATH="$stage/tools/lib/pkgconfig" ./configure \
   --disable-autodetect --disable-doc --disable-debug --disable-ffplay \
   --disable-network --enable-gpl --enable-libx264 --enable-videotoolbox \
-  --enable-audiotoolbox --pkg-config-flags=--static
+  --enable-audiotoolbox --enable-zlib --pkg-config-flags=--static
 make -j "$jobs" ffmpeg ffprobe
 cp ffmpeg ffprobe COPYING.GPLv2 "$output/"
