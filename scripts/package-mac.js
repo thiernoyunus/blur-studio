@@ -22,7 +22,11 @@ const media = path.join(resources, 'media');
 const run = (command, args) => execFileSync(command, args, { stdio: 'inherit' });
 
 try {
-  run('cp', ['-cR', path.resolve(require('electron'), '../../..'), bundle]);
+  const runtime = path.resolve(require('electron'), '../../..');
+  run('cp', ['-cR', runtime, bundle]);
+  for (const name of ['LICENSE', 'LICENSES.chromium.html']) {
+    fs.copyFileSync(path.join(path.dirname(runtime), name), path.join(resources, name));
+  }
   fs.mkdirSync(app, { recursive: true });
   for (const name of ['main.js', 'preload.js', 'export.js', 'projects.js', 'geometry.js', 'tracker.js', 'renderer.js', 'index.html', 'styles.css', 'package.json']) {
     fs.copyFileSync(path.join(source, name), path.join(app, name));
