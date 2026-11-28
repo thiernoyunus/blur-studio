@@ -1,0 +1,138 @@
+name: Build desktop release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, platform: macOS, arch: arm64 }
+          - { runner: macos-15-intel, platform: macOS, arch: x64 }
+          - { runner: windows-2025, platform: Windows, arch: x64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          architecture: ${{ matrix.arch }}
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
+        if: runner.os == 'Windows'
+        with:
+          msystem: UCRT64
+          install: >-
+            git make tar xz diffutils
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-nasm
+            mingw-w64-ucrt-x86_64-zlib
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Intel assembler
+        if: runner.os == 'macOS' && matrix.arch == 'x64'
+        run: command -v nasm || brew install nasm
+      - name: Fetch exact video-tool source
+        run: |
+          mkdir -p dist/media-sources
+          cd dist/media-sources
+          curl --fail --location --silent --show-error https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz -o ffmpeg-9.1.tar.xz
+          echo '1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433  ffmpeg-9.1.tar.xz' | (if command -v sha256sum; then sha256sum -c -; else shasum -a 256 -c -; fi)
+          git clone --quiet https://code.videolan.org/videolan/x264.git x264
+          git -C x264 archive --format=tar.gz --prefix=x264/ -o "$PWD/x264-b35605a.tar.gz" b35605ace3ddf7c1a5d67a2eb553f034aef41d55
+          cp ../../scripts/build-media.sh .
+      - name: Build macOS video tools
+        if: runner.os == 'macOS'
+        working-directory: dist/media-sources
+        run: ./build-media.sh ffmpeg-9.1.tar.xz x264-b35605a.tar.gz ../media > ../media-build.log 2>&1 || { tail -100 ../media-build.log; exit 1; }
+      - name: Build Windows video tools
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        working-directory: dist/media-sources
+        run: ./build-media.sh ffmpeg-9.1.tar.xz x264-b35605a.tar.gz ../media > ../media-build.log 2>&1 || { tail -100 ../media-build.log; exit 1; }
+      - name: Package and check macOS ZIP
+        if: runner.os == 'macOS'
+        run: |
+          npm run package -- dist/media
+          ditto -x -k dist/Blur-Studio-*-macOS-*.zip dist/verification
+          bundle="$PWD/dist/verification/Blur Studio.app"
+          codesign --verify --deep --strict "$bundle"
+          {
+            echo "FFMPEG_BIN=$bundle/Contents/Resources/media/ffmpeg"
+            echo "FFPROBE_BIN=$bundle/Contents/Resources/media/ffprobe"
+            echo "BLUR_STUDIO_EXECUTABLE=$bundle/Contents/MacOS/Blur Studio"
+          } >> "$GITHUB_ENV"
+      - name: Package and check Windows ZIP
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          npm run package:windows -- dist/media
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $zip = Get-ChildItem dist/Blur-Studio-*-Windows-x64.zip
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath dist/verification
+          $bundle = (Resolve-Path dist/verification/BlurStudio).Path
+          "FFMPEG_BIN=$bundle\resources\media\ffmpeg.exe" >> $env:GITHUB_ENV
+          "FFPROBE_BIN=$bundle\resources\media\ffprobe.exe" >> $env:GITHUB_ENV
+          "BLUR_STUDIO_EXECUTABLE=$bundle\BlurStudio.exe" >> $env:GITHUB_ENV
+      - name: Test the packaged app
+        timeout-minutes: 6
+        env:
+          DEBUG: pw:browser
+        run: |
+          node --test tests/export.test.js tests/projects.test.js tests/movement.test.js
+          node --test --test-timeout=120000 tests/timeline.test.js
+          node --test --test-timeout=120000 tests/app.test.js
+      - name: Archive matching video-tool sources
+        if: matrix.platform == 'macOS' && matrix.arch == 'arm64'
+        working-directory: dist/media-sources
+        run: tar -czf ../Blur-Studio-video-tools-source.tar.gz ffmpeg-9.1.tar.xz x264-b35605a.tar.gz build-media.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            dist/Blur-Studio-*.zip
+            dist/Blur-Studio-video-tools-source.tar.gz
+          compression-level: 0
+          retention-days: 5
+          if-no-files-found: error
+
+  release:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Prepare GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          cd dist
+          files=(
+            "Blur-Studio-${version}-macOS-arm64.zip"
+            "Blur-Studio-${version}-macOS-x64.zip"
+            "Blur-Studio-${version}-Windows-x64.zip"
+            "Blur-Studio-video-tools-source.tar.gz"
+          )
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          gh release create "v$version" "${files[@]}" SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
+            --title "Blur Studio $version" --notes-file ../.github/release-notes.md

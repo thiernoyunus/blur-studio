@@ -45,7 +45,7 @@ ff(['-f', 'lavfi', '-i', 'testsrc2=size=960x540:duration=6:rate=24', '-f', 'lavf
     await page.locator('#undoButton').click(); assert.equal(Number(await page.locator('#endTime').inputValue()), 4); await page.locator('#redoButton').click(); assert.ok(Number(await page.locator('#endTime').inputValue()) > 4.2);
     const originalWidth = await page.locator('#timeline').evaluate(el => el.getBoundingClientRect().width); await page.locator('#zoomIn').click();
     assert.ok(await page.locator('#timeline').evaluate(el => el.getBoundingClientRect().width) > originalWidth * 1.4, 'zoom expands timeline');
-    const viewport = await page.locator('#timelineViewport').boundingBox(); await page.mouse.move(viewport.x + viewport.width / 2, viewport.y + 20); await page.keyboard.down('Meta'); await page.mouse.wheel(0, -100); await page.keyboard.up('Meta');
+    const viewport = await page.locator('#timelineViewport').boundingBox(); await page.mouse.move(viewport.x + viewport.width / 2, viewport.y + 20); await page.keyboard.down(process.platform === 'darwin' ? 'Meta' : 'Control'); await page.mouse.wheel(0, -100); await page.keyboard.up(process.platform === 'darwin' ? 'Meta' : 'Control');
     await page.waitForFunction(width => document.getElementById('timeline').getBoundingClientRect().width > width * 2, originalWidth); await page.locator('#zoomFit').click();
     await page.locator('#drawButton').click(); await draw({ x: .68, y: .15, w: .22, h: .2 }); assert.equal(await page.locator('.region').count(), 2);
     await page.locator('#startTime').fill('0'); await page.locator('#startTime').press('Tab');
@@ -93,7 +93,7 @@ ff(['-f', 'lavfi', '-i', 'testsrc2=size=960x540:duration=6:rate=24', '-f', 'lavf
     const portrait = path.join(work, 'portrait.avi'); ff(['-f', 'lavfi', '-i', 'testsrc2=size=240x426:duration=1:rate=15', '-c:v', 'mpeg4', portrait]);
     await chooseFile(portrait); await page.locator('#openButton').click(); await page.waitForFunction(() => document.getElementById('video').src.includes('preview-') && document.getElementById('video').readyState >= 2);
     const portraitStage = await page.locator('#stage').boundingBox(); assert.ok(portraitStage.height > portraitStage.width); assert.deepEqual(errors, []);
-    console.log('Verified drawing, timing, Command-scroll zoom, frame stepping, saved projects across restart, deletion safety, readable contrast, 200% text zoom, automatic tracking, export, and portrait playback.');
+    console.log('Verified drawing, timing, modifier-scroll zoom, frame stepping, saved projects across restart, deletion safety, readable contrast, 200% text zoom, automatic tracking, export, and portrait playback.');
   } catch (error) { console.error(error); if (page && !page.isClosed()) await page.screenshot({ path: path.join(work, 'test-failure.png') }); throw error; }
   finally {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach(window => window.destroy()));

@@ -13,8 +13,20 @@ trap 'rm -rf "$stage"' EXIT
 mkdir "$stage/ffmpeg" "$stage/x264"
 tar -xJf "$1" -C "$stage/ffmpeg" --strip-components=1
 tar -xzf "$2" -C "$stage/x264" --strip-components=1
-jobs="$(sysctl -n hw.ncpu)"
-export MACOSX_DEPLOYMENT_TARGET=12.0
+case "$(uname -s)" in
+  Darwin)
+    jobs="$(sysctl -n hw.ncpu)"
+    export MACOSX_DEPLOYMENT_TARGET=12.0
+    platform_flags=(--enable-videotoolbox --enable-audiotoolbox)
+    suffix=''
+    ;;
+  MINGW*|UCRT*|MSYS*)
+    jobs="$(nproc)"
+    platform_flags=(--extra-ldflags=-static)
+    suffix='.exe'
+    ;;
+  *) echo 'Build on macOS or in the MSYS2 UCRT64 shell.' >&2; exit 1 ;;
+esac
 
 cd "$stage/x264"
 ./configure --prefix="$stage/tools" --enable-static --disable-cli
@@ -24,7 +36,7 @@ make install
 cd "$stage/ffmpeg"
 PKG_CONFIG_PATH="$stage/tools/lib/pkgconfig" ./configure \
   --disable-autodetect --disable-doc --disable-debug --disable-ffplay \
-  --disable-network --enable-gpl --enable-libx264 --enable-videotoolbox \
-  --enable-audiotoolbox --enable-zlib --pkg-config-flags=--static
-make -j "$jobs" ffmpeg ffprobe
-cp ffmpeg ffprobe COPYING.GPLv2 "$output/"
+  --disable-network --enable-gpl --enable-libx264 --enable-zlib \
+  --pkg-config-flags=--static "${platform_flags[@]}"
+make -j "$jobs" "ffmpeg$suffix" "ffprobe$suffix"
+cp "ffmpeg$suffix" "ffprobe$suffix" COPYING.GPLv2 "$output/"

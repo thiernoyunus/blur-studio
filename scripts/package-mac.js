@@ -3,8 +3,8 @@ const path = require('node:path');
 const os = require('node:os');
 const { execFileSync } = require('node:child_process');
 
-if (process.platform !== 'darwin' || process.arch !== 'arm64') {
-  throw new Error('Build the Apple silicon release on an Apple silicon Mac.');
+if (process.platform !== 'darwin' || !['arm64', 'x64'].includes(process.arch)) {
+  throw new Error('Build the macOS release on an Apple silicon or Intel Mac.');
 }
 const mediaDirectory = process.argv[2];
 if (!mediaDirectory) {
@@ -13,7 +13,7 @@ if (!mediaDirectory) {
 
 const source = path.resolve(__dirname, '..');
 const { version } = require('../package.json');
-const output = path.join(source, 'dist', `Blur-Studio-${version}-macOS-arm64.zip`);
+const output = path.join(source, 'dist', `Blur-Studio-${version}-macOS-${process.arch}.zip`);
 const staging = fs.mkdtempSync(path.join(os.tmpdir(), 'blur-studio-build-'));
 const bundle = path.join(staging, 'Blur Studio.app');
 const resources = path.join(bundle, 'Contents', 'Resources');

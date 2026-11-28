@@ -1,6 +1,6 @@
 # Blur Studio
 
-[Download the Apple silicon Mac preview](https://github.com/thiernoyunus/blur-studio/releases/tag/v1.1.3). The download includes the video tools. This preview has a local signature and has not been notarized by Apple. macOS may block a fresh download.
+[Download Blur Studio](https://github.com/thiernoyunus/blur-studio/releases/latest) for Apple silicon Macs, Intel Macs, or 64-bit Windows. Extract the ZIP to find the complete editor with its video tools. The Mac builds are not notarized by Apple, and the Windows executable does not carry a publisher signature.
 
 Draw over a private part of a video, choose when the effect appears, and save a new MP4. Everything stays on your device.
 
@@ -39,6 +39,6 @@ Resizing changes the mask size throughout that area's duration. Always play thro
 
 `npm install`, then `npm start`. Run `npm test` to check saved projects, motion, exported pixels, drawing, zoom, larger text, and the full Electron workflow. Tests use a separate project library.
 
-The **Build macOS release** workflow builds and tests the Apple silicon ZIP, then creates a draft GitHub prerelease with the app, matching video-tool sources, and checksums. For a local build, compile the video tools with `scripts/build-media-mac.sh`, then run `npm run package -- <media-directory>`. The ZIP lands in `dist/`. See [third-party notices](THIRD-PARTY.md) for details on the bundled tools.
+The **Build desktop release** workflow builds the packaged app, tests it on each supported platform, and prepares a draft GitHub release. For a local package, build the video tools with `scripts/build-media.sh`. Then run `npm run package -- <media-directory>` on Mac or `npm run package:windows -- <media-directory>` on Windows. The ZIP lands in `dist/`. See [third-party notices](THIRD-PARTY.md) for details.
 
 Mediabunny was evaluated in a separate local trial and is not added to the app. See [export research and measurements](EXPORT-RESEARCH.md).
