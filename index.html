@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' file:; img-src 'self' data:; connect-src 'none'">
+  <title>Blur Studio</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">▧</span> blur<span>studio</span></div>
+    <span class="project-name" id="projectName">A little privacy. A lot less effort.</span><span id="saveStatus" class="save-status" role="status" hidden>Saved</span>
+    <div class="header-actions"><button id="homeButton" class="button home-button" hidden>← Home</button><span class="local-label"><i></i> Stays on this device</span><button id="openButton" class="button secondary">Open video <kbd>⌘ O</kbd></button><button id="exportButton" class="button primary" disabled hidden>Export video <span>↗</span></button></div>
+  </header>
+  <main>
+    <section id="welcome" class="welcome">
+      <div class="eyebrow"><span></span> THE SIMPLE VIDEO BLUR TOOL</div>
+      <h1>Hide what’s private.<br><em>Keep the rest.</em></h1>
+      <p>A face. A name. That one tab you left open.<br>Draw over it, choose when, and you’re done.</p>
+      <button id="welcomeOpen" class="welcome-open"><span class="upload-icon">↥</span><strong>Open a video</strong><span>MP4, MOV, WebM, and more</span><span class="open-arrow">↗</span></button>
+      <div class="welcome-steps"><span><b>01</b> Draw your blur</span><span><b>02</b> Set the timing</span><span><b>03</b> Save your video</span></div>
+      <div class="welcome-note">No accounts. No subscriptions. Just your video.</div>
+      <section id="projectLibrary" class="project-library" aria-label="Saved projects" hidden><div class="library-heading"><h2>Saved projects</h2><span>Your videos stay in their original location.</span></div><div id="projectCards" class="project-cards"></div></section>
+      <div class="demo-card" aria-hidden="true"><div class="demo-toolbar"><span></span><span></span><span></span><small>your-video.mp4</small></div><div class="demo-scene"><div class="demo-page"><div class="demo-avatar">Y</div><div class="demo-lines"><i></i><i></i></div><div class="demo-mask"><span>Blur 01</span><i></i><i></i><i></i><i></i></div><div class="demo-text">Some things are<br>just for you.</div></div></div><div class="demo-timeline"><i></i><span>Blur 01</span><b></b></div><div class="demo-caption">Privacy, in a few clicks.</div></div>
+    </section>
+    <section id="editor" class="editor" hidden>
+      <div class="workspace">
+        <section class="viewer">
+          <div class="viewer-top"><span class="eyebrow">PREVIEW</span><span id="videoInfo"></span></div>
+          <div id="stageSpace" class="stage-space"><div id="stage" class="stage"><video id="video" playsinline preload="auto"></video><canvas id="preview" aria-label="Video preview"></canvas><div id="regions" class="regions"></div></div></div>
+          <div class="viewer-bottom"><span id="toolHint">Drag on the video to draw a blur area</span><span>Original quality export</span></div>
+        </section>
+        <aside class="inspector">
+          <div class="panel-title"><h2>Blur areas</h2><span id="areaCount">0</span></div>
+          <button id="drawButton" class="draw-button active"><span>＋</span> Draw a blur area <kbd>B</kbd></button>
+          <div id="areaList" class="area-list"></div>
+          <div id="noSelection" class="no-selection"><span>⌖</span><h3>A little box, a little privacy.</h3><p>Draw over anything you want to hide. You can move and resize it anytime.</p></div>
+          <div id="properties" class="properties" hidden>
+            <div class="property-heading"><span id="selectedName">BLUR 01</span><button id="deleteButton" title="Delete selected blur" aria-label="Delete selected blur">⌫</button></div>
+            <label id="strengthLabel" class="strength-label" for="strength">Blur strength <output id="strengthValue">24</output></label><input type="range" id="strength" min="4" max="60" value="24">
+            <details class="compact-details"><summary>Style</summary><div class="style-fields"><label>Effect<select id="effect"><option value="blur">Blur</option><option value="pixelate">Pixelate</option><option value="cover">Solid cover</option></select></label><label>Shape<select id="shape"><option value="rectangle">Rectangle</option><option value="ellipse">Ellipse</option></select></label></div><label class="strength-label" for="opacity">Opacity<output id="opacityValue">100%</output></label><input id="opacity" type="range" min="10" max="100" value="100"><p id="opacityWarning" class="opacity-warning" hidden>Lower opacity can reveal private details.</p></details>
+            <div class="timing-title">VISIBLE BETWEEN</div>
+            <div class="time-fields"><label>Start <input id="startTime" aria-label="Blur start time in seconds" type="number" min="0" step="0.1"><small>seconds</small></label><span>→</span><label>End <input id="endTime" aria-label="Blur end time in seconds" type="number" min="0" step="0.1"><small>seconds</small></label></div>
+            <button id="fullLength" class="text-button">Apply for the whole video ↔</button>
+            <details class="compact-details"><summary>Movement <span id="pointCount">Fixed</span></summary><button id="trackButton" class="button secondary">Follow automatically</button><div class="movement-actions"><button id="addPoint" class="text-button">＋ Position point</button><button id="clearPoints" class="text-button" hidden>Clear movement</button></div><p id="trackingHint">Add a point, seek to another moment, then move the box. Automatic tracking works on sections up to 60 seconds.</p></details>
+            <div class="area-tip">Drag the box to move it. Pull a corner to resize.<br>Alt + arrow keys move it one pixel.</div>
+          </div>
+          <div class="inspector-footer"><span>↶</span><button id="undoButton" class="text-button" disabled>Undo</button><span>↷</span><button id="redoButton" class="text-button" disabled>Redo</button><span class="key-note">⌘ Z</span></div>
+        </aside>
+      </div>
+      <section class="timeline-section">
+        <div class="transport"><div class="transport-left"><button id="backButton" class="icon-button" aria-label="Previous frame" title="Previous frame · Left arrow">↤</button><button id="playButton" class="play-button" aria-label="Play video">▶</button><button id="forwardButton" class="icon-button" aria-label="Next frame" title="Next frame · Right arrow">↦</button><span class="time-display"><b id="currentTime">00:00.0</b><span>/</span><span id="duration">00:00.0</span></span></div><div class="timeline-help">Drag the edges to set timing</div><div class="zoom-controls" aria-label="Timeline zoom"><button id="zoomOut" aria-label="Zoom out timeline">−</button><output id="zoomValue" aria-live="polite">100%</output><button id="zoomIn" aria-label="Zoom in timeline">＋</button><button id="zoomFit" aria-label="Fit entire video in timeline">Fit</button></div><button id="muteButton" class="mute-button" aria-label="Mute video">Sound on</button></div>
+        <div class="timeline-scroll"><div class="timeline-labels"><span>TIME</span><span class="video-track-label">▤ &nbsp; Video</span><div class="track-label">▧ &nbsp; Blur</div></div><div id="timelineViewport" class="timeline-viewport" tabindex="0" role="region" aria-label="Video timeline. Hold Command or Control and scroll to zoom."><div id="timeline" class="timeline"><div id="ruler" class="ruler" aria-label="Seek video"></div><div id="videoTrack" class="video-track"><span id="trackName"></span></div><div id="blurTracks" class="blur-tracks"></div><div id="playhead" class="playhead"><i></i></div></div></div></div>
+        <div class="timeline-footer"><span><i></i> Your original video is always kept safe</span><span><kbd>Space</kbd> Play / pause <kbd>B</kbd> Draw <kbd>⌫</kbd> Delete blur</span></div>
+      </section>
+    </section>
+  </main>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <dialog id="exportDialog"><div class="export-symbol">↗</div><div class="eyebrow">THE FINISHING TOUCH</div><h2 id="exportTitle">Making your video private.</h2><p id="exportMessage">Saving your blur areas into a new video.</p><progress id="exportProgress" value="0" max="1"></progress><div id="exportPercent">0%</div><button id="cancelExport" class="button secondary">Cancel export</button><button id="revealExport" class="button primary" hidden>Show in Finder ↗</button><button id="closeExport" class="text-button" hidden>Back to editing</button></dialog>
+  <dialog id="trackingDialog"><div class="eyebrow">FOLLOW MOVEMENT</div><h2>Following your selected area.</h2><p>Keep the app open. You can adjust the position points afterward.</p><progress id="trackingProgress" value="0" max="1"></progress><button id="cancelTracking" class="button secondary">Cancel tracking</button></dialog>
+  <script src="geometry.js"></script>
+  <script src="tracker.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>

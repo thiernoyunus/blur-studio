@@ -1,0 +1,58 @@
+name: Build macOS release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 35
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - name: Install dependencies
+        run: npm ci
+      - name: Build video tools
+        run: |
+          mkdir -p dist/media-sources
+          cd dist/media-sources
+          curl --fail --location --silent --show-error https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz -o ffmpeg-9.1.tar.xz
+          echo '1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433  ffmpeg-9.1.tar.xz' | shasum -a 256 -c -
+          git clone --quiet https://code.videolan.org/videolan/x264.git "$RUNNER_TEMP/x264"
+          git -C "$RUNNER_TEMP/x264" archive --format=tar.gz --prefix=x264/ -o "$PWD/x264-b35605a.tar.gz" b35605ace3ddf7c1a5d67a2eb553f034aef41d55
+          cp ../../scripts/build-media-mac.sh .
+          ./build-media-mac.sh ffmpeg-9.1.tar.xz x264-b35605a.tar.gz ../media > "$RUNNER_TEMP/media-build.log" 2>&1 || {
+            tail -100 "$RUNNER_TEMP/media-build.log"
+            exit 1
+          }
+          tar -czf ../Blur-Studio-video-tools-source.tar.gz ffmpeg-9.1.tar.xz x264-b35605a.tar.gz build-media-mac.sh
+      - name: Package and test the download
+        run: |
+          npm run package -- dist/media
+          version="$(node -p "require('./package.json').version")"
+          ditto -x -k "dist/Blur-Studio-${version}-macOS-arm64.zip" "$RUNNER_TEMP/blur-package"
+          bundle="$RUNNER_TEMP/blur-package/Blur Studio.app"
+          codesign --verify --deep --strict "$bundle"
+          export FFMPEG_BIN="$bundle/Contents/Resources/media/ffmpeg"
+          export FFPROBE_BIN="$bundle/Contents/Resources/media/ffprobe"
+          export BLUR_STUDIO_EXECUTABLE="$bundle/Contents/MacOS/Electron"
+          npm test
+      - name: Prepare GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          cd dist
+          app="Blur-Studio-${version}-macOS-arm64.zip"
+          source="Blur-Studio-video-tools-source.tar.gz"
+          shasum -a 256 "$app" "$source" > SHA256SUMS.txt
+          gh release create "v$version" "$app" "$source" SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease \
+            --title "Blur Studio $version" --notes-file ../.github/mac-release-notes.md
