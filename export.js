@@ -1,10 +1,11 @@
-const { spawn, execFile } = require('node:child_process');
+const { spawn, execFile, execFileSync } = require('node:child_process');
 const { promisify } = require('node:util');
 const exec = promisify(execFile);
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { positionAt } = require('./geometry');
+const graphFileOptions = new Map();
 
 function hardwareCandidates(platform = process.platform) {
   return platform === 'darwin' ? ['h264_videotoolbox'] : platform === 'win32' ? ['h264_nvenc', 'h264_qsv', 'h264_amf'] : [];
@@ -126,12 +127,17 @@ function filterGraph(regions, info) {
 }
 
 function encode(binary, input, output, regions, info, onProgress = () => {}, encoder = 'libx264') {
+  if (!graphFileOptions.has(binary)) {
+    // Older FFmpeg builds use a dedicated option to read a filter graph from a file.
+    const help = execFileSync(binary, ['-hide_banner', '-h', 'full'], { encoding: 'utf8', timeout: 10000, maxBuffer: 8 * 1024 * 1024 });
+    graphFileOptions.set(binary, help.includes('-filter_complex_script') ? '-filter_complex_script' : '-/filter_complex');
+  }
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'blur-filter-'));
   const graphFile = path.join(directory, 'filters.txt');
   try { fs.writeFileSync(graphFile, filterGraph(regions, info)); }
   catch (error) { fs.rmSync(directory, { recursive: true, force: true }); throw error; }
   const audioOptions = info.audioCodec === 'aac' ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '192k'];
-  const process = spawn(binary, ['-hide_banner', '-nostdin', '-y', ...(encoder === 'h264_videotoolbox_decode' ? ['-hwaccel', 'videotoolbox'] : []), '-i', input, '-filter_complex_threads', '2', '-filter_complex_script', graphFile, '-map', '[out]', '-map', '0:a:0?', ...encoderOptions(encoder, info), ...audioOptions, '-movflags', '+faststart', '-progress', 'pipe:1', output]);
+  const process = spawn(binary, ['-hide_banner', '-nostdin', '-y', ...(encoder === 'h264_videotoolbox_decode' ? ['-hwaccel', 'videotoolbox'] : []), '-i', input, '-filter_complex_threads', '2', graphFileOptions.get(binary), graphFile, '-map', '[out]', '-map', '0:a:0?', ...encoderOptions(encoder, info), ...audioOptions, '-movflags', '+faststart', '-progress', 'pipe:1', output]);
   let errors = '', progressBuffer = '';
   process.stderr.on('data', data => { errors = (errors + data).slice(-6000); });
   process.stdout.on('data', data => {
